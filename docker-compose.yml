@@ -1,0 +1,47 @@
+services:
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    entrypoint: ["/bin/sh", "/init/01-create-users.sh"]
+    volumes:
+      - redis_data:/data
+    configs:
+      - source: redis-conf
+        target: /etc/redis/redis.conf
+        mode: 0644
+      - source: init-users
+        target: /init/01-create-users.sh
+        mode: 0755
+      - source: add-instance
+        target: /scripts/add-instance.sh
+        mode: 0755
+    environment:
+      - REDIS_ADMIN_USER=${REDIS_ADMIN_USER:-redis_admin}
+      - REDIS_ADMIN_PASSWORD=${REDIS_ADMIN_PASSWORD}
+    env_file:
+      - .env
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -u redis://${REDIS_ADMIN_USER:-redis_admin}:${REDIS_ADMIN_PASSWORD}@localhost:6379 ping | grep -q PONG"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      dokploy-network:
+        aliases:
+          - shared-redis-db
+
+configs:
+  redis-conf:
+    file: ./config/redis.conf
+  init-users:
+    file: ./init-scripts/01-create-users.sh
+  add-instance:
+    file: ./scripts/add-instance.sh
+
+volumes:
+  redis_data:
+
+networks:
+  dokploy-network:
+    external: true
